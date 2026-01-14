@@ -1,6 +1,6 @@
 "use client"
 
-import { Home, Sparkles, Lightbulb, ListChecks } from "lucide-react"
+import { Home, Sparkles, Lightbulb, ListChecks, BookOpen } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { motion } from "framer-motion"
@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 const navItems = [
   { href: "/dashboard", icon: Home, label: "Dashboard" },
   { href: "/workouts", icon: ListChecks, label: "Workouts" },
+  { href: "/templates", icon: BookOpen, label: "Templates" },
   { href: "/planner", icon: Sparkles, label: "Planner" },
   { href: "/features", icon: Lightbulb, label: "Features" },
 ]

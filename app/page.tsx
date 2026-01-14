@@ -3,9 +3,40 @@
 import { motion } from "framer-motion"
 import { Dumbbell, TrendingUp, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import Link from "next/link"
+import { SignInButton, SignedIn, SignedOut } from '@clerk/nextjs'
+import { useRouter } from "next/navigation"
+import { useEffect } from "react"
 
 export default function HomePage() {
+
+  return (
+    <>
+      <SignedIn>
+        <RedirectToDashboard />
+      </SignedIn>
+      
+      <SignedOut>
+        <LandingPage />
+      </SignedOut>
+    </>
+  )
+}
+
+function RedirectToDashboard() {
+  const router = useRouter()
+  
+  useEffect(() => {
+    router.push('/dashboard')
+  }, [router])
+  
+  return (
+    <div className="min-h-screen flex items-center justify-center">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
+    </div>
+  )
+}
+
+function LandingPage() {
   return (
     <div className="min-h-screen gradient-hero overflow-hidden">
       {/* Floating background elements */}
@@ -107,7 +138,7 @@ export default function HomePage() {
             transition={{ delay: 0.6, duration: 0.4 }}
             className="pt-8"
           >
-            <Link href="/dashboard">
+            <SignInButton mode="modal">
               <Button
                 size="lg"
                 className="h-12 md:h-14 px-6 md:px-8 text-base md:text-lg font-semibold gradient-primary text-white shadow-lg hover:shadow-xl transition-all hover:scale-105"
@@ -115,7 +146,7 @@ export default function HomePage() {
                 <Zap className="w-4 h-4 md:w-5 md:h-5 mr-2" />
                 Get Started
               </Button>
-            </Link>
+            </SignInButton>
           </motion.div>
 
           {/* Feature Pills */}

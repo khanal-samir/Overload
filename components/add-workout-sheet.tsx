@@ -7,30 +7,65 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
 import { toast } from "sonner"
+import { useMutation } from "convex/react"
+import { api } from "@/convex/_generated/api"
 
 interface AddWorkoutSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
 
-type WorkoutType = "push" | "pull" | "legs"
+type WorkoutType = "push" | "pull" | "legs" | "custom"
 
 export function AddWorkoutSheet({ open, onOpenChange }: AddWorkoutSheetProps) {
   const [workoutType, setWorkoutType] = useState<WorkoutType>("push")
   const [exercises, setExercises] = useState([{ name: "", sets: 3, reps: 10, expanded: false }])
-
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  
+  const createWorkout = useMutation(api.workouts.createWorkout)
 
   const workoutTypes = [
     { value: "push" as const, label: "Push", color: "blue" },
     { value: "pull" as const, label: "Pull", color: "green" },
     { value: "legs" as const, label: "Legs", color: "orange" },
+    { value: "custom" as const, label: "Custom", color: "purple" },
   ]
 
-  const handleSave = () => {
-    toast.success("Workout saved! 💪", {
-      description: "Great job logging your workout!",
-    })
-    onOpenChange(false)
+  const handleSave = async () => {
+    if (exercises.some((e) => !e.name.trim())) {
+      toast.error('Please name all exercises')
+      return
+    }
+
+    setIsSubmitting(true)
+    try {
+      await createWorkout({
+        name: `${workoutType.charAt(0).toUpperCase() + workoutType.slice(1)} Day`,
+        type: workoutType,
+        exercises: exercises.map((e) => ({
+          name: e.name,
+          sets: Array.from({ length: e.sets }, () => ({
+            weight: 0,
+            reps: e.reps,
+            completed: false,
+          })),
+        })),
+      })
+
+      toast.success("Workout saved! 💪", {
+        description: "Great job logging your workout!",
+      })
+      onOpenChange(false)
+      
+      // Reset form
+      setExercises([{ name: '', sets: 3, reps: 10, expanded: false }])
+      setWorkoutType('push')
+    } catch (error) {
+      toast.error('Failed to save workout')
+      console.error(error)
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const addExercise = () => {
@@ -73,13 +108,13 @@ export function AddWorkoutSheet({ open, onOpenChange }: AddWorkoutSheetProps) {
               {/* Workout Type Selector */}
               <div className="space-y-3">
                 <label className="text-sm font-medium">Workout Type</label>
-                <div className="flex gap-2">
+                <div className="grid grid-cols-2 gap-2">
                   {workoutTypes.map((type) => (
                     <Button
                       key={type.value}
                       variant={workoutType === type.value ? "default" : "outline"}
                       onClick={() => setWorkoutType(type.value)}
-                      className={`flex-1 h-12 ${workoutType === type.value ? `gradient-primary text-white` : ""}`}
+                      className={`h-12 ${workoutType === type.value ? `gradient-primary text-white` : ""}`}
                     >
                       {type.label}
                     </Button>
@@ -197,8 +232,12 @@ export function AddWorkoutSheet({ open, onOpenChange }: AddWorkoutSheetProps) {
               </div>
 
               {/* Save Button */}
-              <Button onClick={handleSave} className="w-full h-12 gradient-success text-white font-semibold text-lg">
-                Save Workout
+              <Button 
+                onClick={handleSave} 
+                disabled={isSubmitting}
+                className="w-full h-12 gradient-success text-white font-semibold text-lg"
+              >
+                {isSubmitting ? 'Saving...' : 'Save Workout'}
               </Button>
             </div>
           </motion.div>

@@ -6,101 +6,57 @@ import { WorkoutCard } from "@/components/workout-card"
 import { BottomNav } from "@/components/bottom-nav"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { useState } from "react"
+import { Card } from "@/components/ui/card"
+import { useState, useMemo } from "react"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuCheckboxItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-
-const container = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.05,
-    },
-  },
-}
-
-const item = {
-  hidden: { opacity: 0, y: 15 },
-  show: { opacity: 1, y: 0 },
-}
+import { useQuery } from "convex/react"
+import { api } from "@/convex/_generated/api"
 
 export default function WorkoutsPage() {
   const [searchQuery, setSearchQuery] = useState("")
-  const [selectedTypes, setSelectedTypes] = useState<string[]>(["push", "pull", "legs"])
+  const [selectedTypes, setSelectedTypes] = useState<string[]>(["push", "pull", "legs", "custom"])
 
-  const allWorkouts = [
-    {
-      id: "1",
-      name: "Push Day",
-      type: "push" as const,
-      date: new Date(Date.now() - 86400000),
-      duration: 65,
-      exercises: [
-        { name: "Bench Press", sets: 4, reps: 8 },
-        { name: "Overhead Press", sets: 3, reps: 10 },
-        { name: "Tricep Dips", sets: 3, reps: 12 },
-      ],
-    },
-    {
-      id: "2",
-      name: "Pull Day",
-      type: "pull" as const,
-      date: new Date(Date.now() - 259200000),
-      duration: 70,
-      exercises: [
-        { name: "Deadlift", sets: 4, reps: 6 },
-        { name: "Pull-ups", sets: 4, reps: 8 },
-        { name: "Barbell Rows", sets: 3, reps: 10 },
-      ],
-    },
-    {
-      id: "3",
-      name: "Leg Day",
-      type: "legs" as const,
-      date: new Date(Date.now() - 432000000),
-      duration: 80,
-      exercises: [
-        { name: "Squats", sets: 5, reps: 5 },
-        { name: "Leg Press", sets: 4, reps: 10 },
-        { name: "Leg Curls", sets: 3, reps: 12 },
-      ],
-    },
-    {
-      id: "4",
-      name: "Upper Body Strength",
-      type: "push" as const,
-      date: new Date(Date.now() - 604800000),
-      duration: 75,
-      exercises: [
-        { name: "Incline Press", sets: 4, reps: 8 },
-        { name: "Cable Flyes", sets: 3, reps: 12 },
-        { name: "Dumbbell Press", sets: 3, reps: 10 },
-      ],
-    },
-    {
-      id: "5",
-      name: "Back & Biceps",
-      type: "pull" as const,
-      date: new Date(Date.now() - 691200000),
-      duration: 68,
-      exercises: [
-        { name: "Bent Over Rows", sets: 4, reps: 8 },
-        { name: "Lat Pulldown", sets: 3, reps: 10 },
-        { name: "Bicep Curls", sets: 3, reps: 12 },
-      ],
-    },
-  ]
+  const allWorkouts = useQuery(api.workouts.getUserWorkouts)
+  const isLoading = allWorkouts === undefined
 
-  const filteredWorkouts = allWorkouts.filter((workout) => {
-    const matchesSearch = workout.name.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesType = selectedTypes.includes(workout.type)
-    return matchesSearch && matchesType
-  })
+  // Memoize transformation to prevent recalculation on every render
+  const formattedWorkouts = useMemo(() => {
+    if (!allWorkouts) return []
+    
+    return allWorkouts.map((workout) => ({
+      id: workout._id,
+      name: workout.name,
+      type: workout.type,
+      date: new Date(workout.date),
+      duration: workout.duration || 0,
+      notes: workout.notes,
+      exercises: workout.exercises.map((ex) => ({
+        name: ex.name,
+        sets: ex.sets.length,
+        reps: ex.sets[0]?.reps || 0,
+        weight: ex.sets[0]?.weight || 0,
+        setsData: ex.sets.map((set) => ({
+          weight: set.weight,
+          reps: set.reps,
+          completed: set.completed
+        }))
+      })),
+    }))
+  }, [allWorkouts])
+
+  // Memoize filtered results
+  const filteredWorkouts = useMemo(() => {
+    return formattedWorkouts.filter((workout) => {
+      const matchesSearch = workout.name.toLowerCase().includes(searchQuery.toLowerCase())
+      const matchesType = selectedTypes.includes(workout.type)
+      return matchesSearch && matchesType
+    })
+  }, [formattedWorkouts, searchQuery, selectedTypes])
 
   const handleTypeToggle = (type: string) => {
     setSelectedTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]))
@@ -109,11 +65,7 @@ export default function WorkoutsPage() {
   return (
     <div className="min-h-screen bg-background pb-20">
       {/* Header */}
-      <motion.header
-        className="sticky top-0 z-40 bg-card/80 backdrop-blur-lg border-b border-border"
-        initial={{ y: -20, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-      >
+      <header className="sticky top-0 z-40 bg-card/80 backdrop-blur-lg border-b border-border">
         <div className="px-4 py-4 max-w-7xl mx-auto">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-10 h-10 rounded-xl gradient-primary flex items-center justify-center">
@@ -121,7 +73,9 @@ export default function WorkoutsPage() {
             </div>
             <div>
               <h1 className="text-xl font-bold">All Workouts</h1>
-              <p className="text-xs text-muted-foreground">{filteredWorkouts.length} workouts</p>
+              <p className="text-xs text-muted-foreground">
+                {isLoading ? "Loading..." : `${filteredWorkouts.length} workouts`}
+              </p>
             </div>
           </div>
 
@@ -161,29 +115,61 @@ export default function WorkoutsPage() {
                 >
                   Leg Workouts
                 </DropdownMenuCheckboxItem>
+                <DropdownMenuCheckboxItem
+                  checked={selectedTypes.includes("custom")}
+                  onCheckedChange={() => handleTypeToggle("custom")}
+                >
+                  Custom Workouts
+                </DropdownMenuCheckboxItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
         </div>
-      </motion.header>
+      </header>
 
       <div className="px-4 py-6 space-y-3 max-w-7xl mx-auto">
-        {filteredWorkouts.length === 0 ? (
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-center py-12">
+        {isLoading ? (
+          // Skeleton loading state
+          <div className="space-y-3">
+            {[1, 2, 3].map((i) => (
+              <Card key={i} className="p-4">
+                <div className="animate-pulse space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-muted rounded-xl" />
+                    <div className="flex-1 space-y-2">
+                      <div className="h-4 bg-muted rounded w-1/3" />
+                      <div className="h-3 bg-muted rounded w-1/4" />
+                    </div>
+                  </div>
+                  <div className="space-y-2 pt-2 border-t border-border">
+                    <div className="h-3 bg-muted rounded w-full" />
+                    <div className="h-3 bg-muted rounded w-3/4" />
+                  </div>
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : filteredWorkouts.length === 0 ? (
+          <div className="text-center py-12">
             <div className="w-16 h-16 rounded-full bg-muted mx-auto flex items-center justify-center mb-4">
               <Dumbbell className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="text-lg font-semibold mb-2">No workouts found</h3>
             <p className="text-sm text-muted-foreground">Try adjusting your search or filters</p>
-          </motion.div>
+          </div>
         ) : (
-          <motion.div className="space-y-3" variants={container} initial="hidden" animate="show">
+          <div className="space-y-3">
             {filteredWorkouts.map((workout) => (
-              <motion.div key={workout.id} variants={item}>
+              <motion.div 
+                key={workout.id} 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                layout
+              >
                 <WorkoutCard workout={workout} />
               </motion.div>
             ))}
-          </motion.div>
+          </div>
         )}
       </div>
 
